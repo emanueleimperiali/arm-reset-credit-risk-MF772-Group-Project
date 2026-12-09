@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Freddie Mac files: license does not allow redistribution
+data/freddie/*
+!data/freddie/README.md
+
+# Extra output folders from teammates' or robustness runs
+outputs_*/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

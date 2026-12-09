@@ -1,0 +1,15 @@
+,Assumption
+ARM index and margin,30-day avg SOFR + 2.75%
+Caps (first/periodic/lifetime),2%/2%/5% (both directions)
+Floor,margin
+Lookback / rounding,2 months / nearest 0.125%
+Fixed period / reset frequency,60 months / every 12 months
+Taxes and insurance,1.5% of home value per year
+Non-housing debt,"Backed out from HMDA DTI, floored at zero, constant"
+Credit score,Drawn from the Freddie Mac ARM FICO distribution
+Prepayment,Not modelled: exit only by default or maturity
+Macroeconomic paths,"Common to all borrowers, deterministic within a scenario"
+Fed scenarios,SOFR moves with the 3-month T-bill; income −2% per pp of unemployment
+Default level,Anchored to the realised default rate of the 2013 vintage
+Losses,Undiscounted; exposure = balance at default
+Simulations / seed,"2,000 / 772 (common random numbers)"
