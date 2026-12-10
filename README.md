@@ -74,17 +74,22 @@ A 5/1 ARM moves interest-rate risk from the bank to the borrower. If the payment
 
 ### Where to find each part of the report
 
-| Report section | Code | Output |
-|---|---|---|
-| §2 Data: HMDA cleaning, Freddie Mac vintages | notebook §1–2a, `data_public.py`, `freddie.py` | `outputs/tables/report/hmda_sample_counts.csv`, `freddie_vintages.csv` |
-| §3.1 / §4.1 Default model and LGD | notebook §2, `estimation.py`, `credit.py` | `table_X_odds_ratios.csv`, `hazard_coefficients_raw.csv`, `lgd_stats.csv` |
-| §3.2 Portfolio and contracts | notebook §4a, `portfolio.py`, `engine.py` | `table_1_portfolio.csv` |
-| §3.3 Scenarios | notebook §5, `scenarios.py` | `table_Y_scenarios.csv`, `figures/scenario_paths.png` |
-| §3.4 Calibration (δ₁, δ₂) | notebook §3–4, `pipeline.py` | `outputs/tables/model_summary.json` |
-| §4.2 ARM vs FRM by scenario | notebook §6 | `results_main.csv`, `results_tail_risk_musd.csv`, `results_paired_difference.csv` |
-| §4.3 Decomposition (DiD) | notebook §7, `analysis.py` | `attribution.csv`, `diff_in_diff.csv`, `figures/heatmap_arm_severe.png` |
-| §4.4 Cap structure | notebook §9b | `cap_designs.csv`, `figures/caps.png` |
-| §4.5 Robustness and validation | notebook §8–9 | `sensitivity_severe_reset.csv`, `market_priced_frm.csv`, `validation_gauss_hermite.csv` |
+Section numbers in the first column are those of the report; the notebook uses its own numbering (Section 0–11). Output files are in `outputs/tables/report/` unless a folder is given.
+
+| Report | Notebook | Code | Output |
+|---|---|---|---|
+| §2 Data, Tables 1–2 | Sections 1–2a | `data_public.py`, `freddie.py` | `freddie_vintages.csv`, `hmda_sample_counts.csv` |
+| §3.1 and §4.1 Default model and LGD, Tables 5–6 | Section 2 | `estimation.py`, `credit.py` | `table_X_odds_ratios.csv` (Table 5), `hazard_coefficients_raw.csv` (Table 6), `lgd_stats.csv` |
+| §3.2 Portfolio and contracts, Table 3 | Section 4a | `portfolio.py`, `engine.py` | `table_1_portfolio.csv` (Table 3) |
+| §3.3 Scenarios, Table 4 | Section 5 | `scenarios.py` | `table_Y_scenarios.csv` (Table 4), `outputs/figures/scenario_paths.png` |
+| §3.4 Calibration (δ₁, δ₂) | Sections 3–4 | `pipeline.py` | `outputs/tables/model_summary.json` |
+| §4.2 ARM vs FRM by scenario, Table 7 | Section 6 | `analysis.py` | `results_main.csv`, `results_tail_risk_musd.csv`, `results_paired_difference.csv` |
+| §4.3 Decomposition, Tables 8–9 | Section 7 | `analysis.py` | `attribution.csv`, `diff_in_diff.csv`, `outputs/figures/heatmap_arm_severe.png` |
+| §4.4 Cap structure, Table 10 | Section 9b | `config.py`, `analysis.py` | `cap_designs.csv`, `outputs/figures/caps.png` |
+| §4.5 Robustness and validation, Table 11 | Sections 0, 8, 9a, 9c | `credit.py`, `tests/` | `sensitivity_severe_reset.csv` (Table 11), `market_priced_frm.csv`, `validation_gauss_hermite.csv` |
+| §3.2 and §5 Assumptions | Section 10 | `config.py` | `table_Z_assumptions.csv` |
+
+The file names with X, Y and Z are working names kept from the draft, so that the files match the saved notebook outputs.
 
 ---
 

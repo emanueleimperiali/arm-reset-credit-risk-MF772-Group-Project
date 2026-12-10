@@ -12,25 +12,30 @@ IPython (`ipython scripts/ARM_credit_risk_report.py`) or in Colab, like the note
 """
 
 # %% [markdown]
-# # Interest Rate Resets and Mortgage Credit Risk — MF 772
-# **Report notebook.** Sections follow the report draft (§2 Data, §3 Methodology), and every table the report needs is produced and saved to `OUT_DIR/tables/report/`.
+# # Rate Resets and Credit Risk in Adjustable-Rate Mortgages — MF772 Group Project
+# **Report notebook.** It produces every number, table and figure in the final report (`report/MF772_ARM_Report_EN.pdf`). Report tables are saved to `OUT_DIR/tables/report/`, figures to `OUT_DIR/figures/`.
 #
-# | Report item | Where in this notebook |
-# |---|---|
-# | §2 HMDA sample counts before/after cleaning | Section 1 |
-# | §2 Freddie Mac vintages, loans, defaults | Section 2 |
-# | Table X — odds ratios (report units) | Section 2 |
-# | §3.4 Calibration (δ₁, δ₂) | Sections 3 and 4 |
-# | Table 1 — portfolio characteristics | Section 4 |
-# | Table Y — scenario design | Section 5 |
-# | §3.8 Results: EL, PD, VaR95/99, ES95/99, paired ARM−FRM | Section 6 |
-# | §3.7–3.8 Isolated shocks and difference-in-differences | Section 7 |
-# | §3.8 Validation (Gauss–Hermite) | Section 8 |
-# | §3.8 Robustness: sensitivities, caps, market-priced FRM | Section 9 |
-# | Table Z — assumptions | Section 10 |
+# | Report item | Where in this notebook | Saved as |
+# |---|---|---|
+# | §2 Data, Table 2 — HMDA sample counts before/after cleaning | Section 1 | `hmda_sample_counts.csv` |
+# | §2 Data, Table 1 — Freddie Mac sample, vintages, defaults | Section 2 | `freddie_vintages.csv` |
+# | §3.1 and §4.1, Table 5 — hazard odds ratios | Section 2 | `table_X_odds_ratios.csv` |
+# | Table 6 — hazard coefficients; §3.1 LGD | Section 2 | `hazard_coefficients_raw.csv`, `lgd_stats.csv` |
+# | §3.4 Calibration of the default level (δ₁, δ₂) | Sections 3 and 4 | — |
+# | §3.2, Table 3 — portfolio characteristics | Section 4 | `table_1_portfolio.csv` |
+# | §3.3, Table 4 — scenario design | Section 5 | `table_Y_scenarios.csv` |
+# | §4.2, Table 7 — results by scenario (PD, EL, VaR/ES, paired ARM − FRM) | Section 6 | `results_main.csv`, `results_tail_risk_musd.csv`, `results_paired_difference.csv` |
+# | §4.3, Tables 8–9 — isolated shocks, difference-in-differences | Section 7 | `attribution.csv`, `diff_in_diff.csv` |
+# | §3.5 and §4.5 — validation against the exact solution | Sections 0 and 8 | `validation_gauss_hermite.csv` |
+# | §4.5, Table 11 — sensitivity | Section 9a | `sensitivity_severe_reset.csv` |
+# | §4.4, Table 10 — cap structures | Section 9b | `cap_designs.csv` |
+# | §4.5 — FRM at the market rate | Section 9c | `market_priced_frm.csv` |
+# | §3.2 and §5 — modelling assumptions | Section 10 | `table_Z_assumptions.csv` |
 #
-# **Before running:** project folder at `MyDrive/MF772_ARM/`, Freddie Mac zips in `MyDrive/MF772_ARM/data/freddie/`, FRED key in Colab Secrets as `FRED_API_KEY`.
-# **Team use:** set your own `OUT_DIR` below. Only the official run writes to `outputs`.
+# File names with X, Y, Z are the working names of Tables 5, 4 and the assumptions list.
+#
+# **Before running:** project folder at `MyDrive/MF772_ARM/` (or change `PROJECT` in the first cell), Freddie Mac zips in `data/freddie/`. The public data is already cached in `data/cache/`; a FRED key (Colab Secrets, `FRED_API_KEY`) is needed only to download it again.
+# **Output folder:** the official run writes to `outputs`. Set a different `OUT_DIR` below for test runs.
 
 # %%
 from google.colab import drive
@@ -48,7 +53,7 @@ except Exception:
 
 # %%
 # ---- settings -----------------------------------------------------------------
-OUT_DIR   = 'outputs'      # official run; teammates: use e.g. 'outputs_cate'
+OUT_DIR   = 'outputs'      # official run; use another folder for test runs
 N_LOANS   = 1000
 N_SIMS    = 2000
 SEED      = 772
@@ -80,14 +85,14 @@ def pct(x, d=2):  return f'{x:.{d}%}'
 def musd(x, d=2): return f'${x/1e6:,.{d}f}M'
 
 # %% [markdown]
-# ## 0. Validation tests (§3.8, last paragraph)
+# ## 0. Validation tests (report §3.5)
 # Unit tests of the contract engine (cash-flow identities, caps, floors, lookback), analytic default/EL checks, and estimator recovery on fake data with a known model.
 
 # %%
 get_ipython().system('python -m pytest -q')
 
 # %% [markdown]
-# ## 1. Data (§2)
+# ## 1. Data (report §2)
 # FRED market snapshot and state panels, HMDA 2024 for eight states, Fed 2026 DFAST scenarios. Everything is cached in `data/cache/` and logged in `data/cache/SOURCES.jsonl`. HMDA takes 10–20 minutes the first time.
 
 # %%
@@ -96,7 +101,7 @@ snap = public['snapshot']
 pd.Series({k: v for k, v in snap.items()}).to_frame('value')
 
 # %% [markdown]
-# ### 1a. HMDA sample counts before and after cleaning (§2, "[Sample counts before and after cleaning]")
+# ### 1a. HMDA sample counts before and after cleaning (report §2, Table 2)
 # The filters below are the same ones `data_public.clean_hmda` applies, counted one step at a time. Each row is the number of loans left **after** that filter.
 
 # %%
@@ -152,7 +157,7 @@ save(hm.groupby('product')[['loan_amount', 'property_value', 'income', 'dti', 'c
        .median().round(4), 'hmda_medians_by_product')
 
 # %% [markdown]
-# ## 2. Default hazard and loss severity on Freddie Mac ARMs (§2, §3.3, §3.5, §3.6)
+# ## 2. Default hazard and loss severity on Freddie Mac ARMs (report §2, §3.1, §4.1)
 # Sample ends Feb 2020 (COVID forbearance excluded). Payment increases and decreases get separate slopes (`pay_up`, `pay_down`), and LTV has a kink at 100% (`neg_eq`).
 
 # %%
@@ -162,7 +167,7 @@ print(f"AUC {hz_raw.notes['auc']:.3f} | sigma {hz_raw.sigma:.3f} | rho {hz_raw.r
       f"obs {hz_raw.notes['n_obs']:,} | defaults {hz_raw.notes['n_defaults']:,}")
 
 # %% [markdown]
-# ### 2a. Vintages covered, loans and defaults (§2, "[Vintages covered; number of loans and defaults]")
+# ### 2a. Vintages covered, loans and defaults (report §2, Table 1)
 
 # %%
 panel = est['panel']
@@ -178,7 +183,7 @@ vintage_table.style.format({'loans': '{:,.0f}', 'loan_months': '{:,.0f}', 'defau
                             'monthly_default_rate': '{:.3%}', 'annualised_default_rate': '{:.2%}'})
 
 # %% [markdown]
-# ### 2b. Table X — hazard odds ratios in report units
+# ### 2b. Hazard odds ratios in report units (report Table 5; coefficients in Table 6)
 # Raw coefficients are per unit of each covariate. The table rescales them to the units used in the text (e.g. +10% payment). "LTV above 100%" combines `mtmltv` and `neg_eq`, with its CI from the coefficient covariance matrix. Loan age enters as a quadratic and is reported in the raw table only.
 
 # %%
@@ -213,14 +218,14 @@ save(est['odds'], 'hazard_coefficients_raw').round(3)
 P.calibration_plot(est['hazard'].notes['by_period']);
 
 # %%
-# LGD (§3.6) and resets observed in the estimation sample
+# LGD (report §3.1) and resets observed in the estimation sample
 lgd_stats = pd.Series(est['lgd_stats'])
 print('LGD = clip(a + b * MTM-LTV, 0, 1):'); display(lgd_stats.round(4).to_frame('value'))
 print('Resets observed:', est['reset_summary'])
 save(lgd_stats.to_frame('value'), 'lgd_stats');
 
 # %% [markdown]
-# ## 3. Calibration of the default level, first shift δ₁ (§3.4)
+# ## 3. Calibration of the default level, first shift δ₁ (report §3.4)
 # The mean predicted monthly default probability on the 2013 vintage is set equal to its realised rate. Slopes are unchanged.
 
 # %%
@@ -230,7 +235,7 @@ pd.Series(calib1).to_frame('δ₁ (vintage calibration)') if calib1 else print('
 
 # %% [markdown]
 # ## 4. Portfolio, δ₂ anchoring and all experiments
-# `run_all` builds the matched portfolio (§3.1), computes the second shift δ₂ analytically (§3.4), and runs every experiment in §3.7–3.8: the scenario grid, isolated shocks and DiD, market-priced FRM, cap designs and sensitivities. Use `N_SIMS=500` while iterating; the official run uses 2,000.
+# `run_all` builds the matched portfolio (report §3.2), computes the second shift δ₂ analytically (§3.4), and runs every experiment in §3.3, §3.5 and §4: the scenario grid, isolated shocks and DiD, market-priced FRM, cap designs and sensitivities. Use `N_SIMS=500` while iterating; the official run uses 2,000.
 
 # %%
 res = pipeline.run_all('data/freddie', out_dir=OUT_DIR, public=public, est=est,
@@ -242,8 +247,8 @@ print(f'Portfolio exposure: {musd(EXPOSURE)}')
 pd.DataFrame({'δ₁ (2013 vintage)': pd.Series(calib1), 'δ₂ (baseline FRM anchor)': pd.Series(calib2)})
 
 # %% [markdown]
-# ### 4a. Table 1 — portfolio characteristics (N = 1,000)
-# FICO is not in HMDA. It is drawn from the Freddie Mac ARM distribution (§2).
+# ### 4a. Portfolio characteristics, N = 1,000 (report Table 3)
+# FICO is not in HMDA. It is drawn from the Freddie Mac ARM distribution (report §2).
 
 # %%
 f = pf.frame()
@@ -258,12 +263,12 @@ fmt = lambda r, v: (f'{v:,.0f}' if '$' in r or 'FICO' in r else f'{v:.1%}' if 'D
 pd.DataFrame({c: [fmt(r, v) for r, v in table_1[c].items()] for c in table_1}, index=table_1.index)
 
 # %%
-print(f"FRM–ARM spread in HMDA (market pricing, §3.1 robustness): {pf.frm_spread:.2%}")
+print(f"FRM–ARM spread in HMDA (market pricing, report §3.2 and §4.5): {pf.frm_spread:.2%}")
 print(f"Non-housing debt floored at zero for {(pf.other_debt == 0).mean():.1%} of borrowers "
       "(DTI·Y/12 below the housing payment)")
 
 # %% [markdown]
-# ## 5. Table Y — scenario design (§3.7)
+# ## 5. Scenario design (report §3.3, Table 4)
 # Built from the actual paths used in the simulation. The index change is the value the first reset sees (month 59, through the 2-month lookback). House prices, unemployment and income show the worst point of each path.
 
 # %%
@@ -285,7 +290,7 @@ table_y.style.format({'Index at first reset (bp)': '{:+.0f}', 'Index peak (bp)':
                       'Share with job loss': '{:.0%}'})
 
 # %%
-# Scenario paths around the reset (figure for §3.7)
+# Scenario paths around the reset (report §3.3)
 show = [k for k in ['baseline', 'severe_reset', 'joint_downturn', 'recovery',
                     'fed_severely_adverse', 'fed_SA_rates_up'] if k in scen]
 fig, ax = plt.subplots(1, 4, figsize=(16, 3.6))
@@ -298,7 +303,7 @@ ax[0].legend(fontsize=7)
 plt.tight_layout(); fig.savefig(OUT / 'figures' / 'scenario_paths.png', dpi=150)
 
 # %% [markdown]
-# ## 6. Main results (§3.8)
+# ## 6. Main results (report §4.2, Table 7)
 # Matched contracts, main specification (both contracts start at the ARM note rate). Losses are undiscounted over 10 years.
 
 # %%
@@ -330,14 +335,14 @@ pdiff.style.format({'diff_mean': '${:,.0f}', 'diff_se': '${:,.0f}', 'ci_lo': '${
                     'ci_hi': '${:,.0f}', 'diff_as_%_of_exposure': '{:.3%}'})
 
 # %%
-# Affordability diagnostics (§3.1): not used by the default model
+# Affordability diagnostics (report §4.2): not used by the default model
 cols = ['share_ever_dti>45', 'share_ever_dti>50', 'share_ever_neg_equity',
         'first_reset_shock_mean', 'first_reset_shock_p90', 'max_payment_vs_initial_mean']
 diag = pd.concat({'ARM': arm[[c for c in cols if c in arm]], 'FRM': frm[[c for c in cols if c in frm]]}, axis=1)
 save(diag, 'results_affordability').style.format('{:.1%}', na_rep='–')
 
 # %% [markdown]
-# ## 7. Isolated shocks and difference-in-differences (§3.7–3.8)
+# ## 7. Isolated shocks and difference-in-differences (report §3.5, §4.3, Tables 8–9)
 # The joint downturn's three ingredients are switched on one at a time and then together. The ARM−FRM gap of each scenario is compared with the baseline gap. **Interaction** = combined gap minus the sum of the single-shock gaps: a positive value means the channels reinforce each other.
 
 # %%
@@ -364,7 +369,7 @@ save(did, 'diff_in_diff').style.format({'did': '${:,.0f}', 'se': '${:,.0f}', 'ci
                                         'ci_hi': '${:,.0f}', 'DiD as % of exposure': '{:.3%}'})
 
 # %% [markdown]
-# ## 8. Validation against the analytical benchmark (§3.8)
+# ## 8. Validation against the analytical benchmark (report §3.5 and §4.5)
 # With a constant factor (ρ = 1), expected losses can be computed exactly from survival probabilities by Gauss–Hermite quadrature. The Monte Carlo estimate must match within its standard error. With σ = 0 the formula is exact.
 
 # %%
@@ -391,8 +396,8 @@ if calib2:
     print(f"Simulated, baseline FRM (AR(1)):   {frm.loc['baseline', 'cum_default_rate']:.3%}")
 
 # %% [markdown]
-# ## 9. Robustness (§3.8)
-# ### 9a. One-at-a-time sensitivity, severe-reset scenario
+# ## 9. Robustness (report §4.4–4.5)
+# ### 9a. One-at-a-time sensitivity, severe-reset scenario (report Table 11)
 # Intercept ±0.5, factor volatility 0 and doubled, payment-shock coefficient ×0.5 and ×1.5, loss severity ±10 pp. Note: `run_all` runs these with min(N_SIMS, 1,000) simulations.
 
 # %%
@@ -409,7 +414,7 @@ else:
     print('No sensitivity table: run_all was called with quick=True.')
 
 # %% [markdown]
-# ### 9b. Alternative cap designs (moderate reset, severe reset, recovery)
+# ### 9b. Alternative cap designs: moderate reset, severe reset, recovery (report §4.4, Table 10)
 
 # %%
 tc = res['tab_caps']
@@ -421,7 +426,7 @@ save(caps, 'cap_designs').style.format({'loss_rate': '{:.2%}', 'cum_default_rate
                                         'max_payment_vs_initial_mean': '{:.1%}'})
 
 # %% [markdown]
-# ### 9c. Market pricing of the FRM (§3.1 robustness)
+# ### 9c. Market pricing of the FRM (report §4.5)
 # FRM priced at the ARM rate plus the HMDA FRM–ARM spread, instead of the same rate.
 
 # %%
@@ -435,7 +440,7 @@ save(market, 'market_priced_frm').style.format({'ARM loss rate': '{:.2%}', 'FRM 
 
 # %% [markdown]
 # ### 9d. Optional: default level anchored at 0.5%/yr
-# Not in the report draft. It checks that the ARM/FRM ratios do not depend on the thin 2013 anchor (17 defaults). Set `RUN_PD_ROBUSTNESS = True` at the top to run it (separate output folder, sensitivities skipped).
+# Not reported in the final report. It checks that the ARM/FRM ratios do not depend on the thin 2013 anchor (17 defaults). Set `RUN_PD_ROBUSTNESS = True` at the top to run it (separate output folder, sensitivities skipped).
 
 # %%
 if RUN_PD_ROBUSTNESS:
@@ -452,7 +457,7 @@ else:
     print('Skipped (RUN_PD_ROBUSTNESS = False)')
 
 # %% [markdown]
-# ## 10. Table Z — modelling assumptions (§3.9)
+# ## 10. Modelling assumptions (report §3.2 and §5)
 # Read from `armrisk/config.py`, so the table always matches what was run.
 
 # %%
